@@ -91,7 +91,7 @@ startBtn.addEventListener('click', async () => {
   const AudioContext = window.AudioContext || window.webkitAudioContext;
   audioCtx = new AudioContext();
   if (audioCtx.state === 'suspended') {
-    await audioCtx.resume();
+    audioCtx.resume();
   }
 
   // 2. iOS 13+ 向けのセンサー許可リクエスト
