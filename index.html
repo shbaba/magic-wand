@@ -1,13 +1,31 @@
 <!doctype html>
-<html lang="en">
+<html lang="ja">
   <head>
     <meta charset="UTF-8" />
-    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>magic-wand</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
+    <title>Magic Wand</title>
   </head>
   <body>
-    <div id="app"></div>
+    <div id="app">
+      <!-- 初期画面：iOSのセンサー許可＆音声アンロック用 -->
+      <div id="start-screen" class="screen">
+        <h1>🪄 Magic Wand</h1>
+        <p>ボタンを押して杖を構えてください</p>
+        <button id="start-btn" class="primary-btn">魔法の世界へ</button>
+      </div>
+
+      <!-- プレイ画面 -->
+      <div id="play-screen" class="screen hidden">
+        <div id="spell-name">杖を振ってみよう！</div>
+        <div id="debug-panel">
+          <p>合成加速度: <span id="accel-val">0.0</span></p>
+          <p>最大値: <span id="max-val">0.0</span></p>
+          <p id="status-msg">待機中...</p>
+        </div>
+        <!-- PCブラウザでの動作確認用ボタン -->
+        <button id="test-cast-btn" class="sub-btn">テスト発動（PC用）</button>
+      </div>
+    </div>
     <script type="module" src="/src/main.js"></script>
   </body>
 </html>

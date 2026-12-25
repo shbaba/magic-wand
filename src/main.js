@@ -1,60 +1,119 @@
-import './style.css'
-import heroImg from './assets/hero.png'
-import javascriptLogo from './assets/javascript.svg'
-import viteLogo from './assets/vite.svg'
-import { setupCounter } from './counter.js'
+import './style.css';
 
-document.querySelector('#app').innerHTML = `
-<section id="center">
-  <div class="hero">
-    <img src="${heroImg}" class="base" width="170" height="179">
-    <img src="${javascriptLogo}" class="framework" alt="JavaScript logo"/>
-    <img src="${viteLogo}" class="vite" alt="Vite logo" />
-  </div>
-  <div>
-    <h1>Get started</h1>
-    <p>Edit <code>src/main.js</code> and save to test <code>HMR</code></p>
-  </div>
-  <button id="counter" type="button" class="counter"></button>
-</section>
+const startScreen = document.getElementById('start-screen');
+const playScreen = document.getElementById('play-screen');
+const startBtn = document.getElementById('start-btn');
+const testCastBtn = document.getElementById('test-cast-btn');
+const spellNameEl = document.getElementById('spell-name');
+const accelValEl = document.getElementById('accel-val');
+const maxValEl = document.getElementById('max-val');
+const statusMsgEl = document.getElementById('status-msg');
 
-<div class="ticks"></div>
+// 設定値（スマホで振りながら調整するポイント）
+const SHAKE_THRESHOLD = 18; // 発動する加速度のしきい値（軽い振りで反応する値）
+const COOLDOWN_MS = 1000;   // 連続発動を防ぐ待ち時間（1秒）
 
-<section id="next-steps">
-  <div id="docs">
-    <svg class="icon" role="presentation" aria-hidden="true"><use href="/icons.svg#documentation-icon"></use></svg>
-    <h2>Documentation</h2>
-    <p>Your questions, answered</p>
-    <ul>
-      <li>
-        <a href="https://vite.dev/" target="_blank">
-          <img class="logo" src="${viteLogo}" alt="" />
-          Explore Vite
-        </a>
-      </li>
-      <li>
-        <a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript" target="_blank">
-          <img class="button-icon" src="${javascriptLogo}" alt="">
-          Learn more
-        </a>
-      </li>
-    </ul>
-  </div>
-  <div id="social">
-    <svg class="icon" role="presentation" aria-hidden="true"><use href="/icons.svg#social-icon"></use></svg>
-    <h2>Connect with us</h2>
-    <p>Join the Vite community</p>
-    <ul>
-      <li><a href="https://github.com/vitejs/vite" target="_blank"><svg class="button-icon" role="presentation" aria-hidden="true"><use href="/icons.svg#github-icon"></use></svg>GitHub</a></li>
-      <li><a href="https://chat.vite.dev/" target="_blank"><svg class="button-icon" role="presentation" aria-hidden="true"><use href="/icons.svg#discord-icon"></use></svg>Discord</a></li>
-      <li><a href="https://x.com/vite_js" target="_blank"><svg class="button-icon" role="presentation" aria-hidden="true"><use href="/icons.svg#x-icon"></use></svg>X.com</a></li>
-      <li><a href="https://bsky.app/profile/vite.dev" target="_blank"><svg class="button-icon" role="presentation" aria-hidden="true"><use href="/icons.svg#bluesky-icon"></use></svg>Bluesky</a></li>
-    </ul>
-  </div>
-</section>
+let audioCtx = null;
+let lastCastTime = 0;
+let maxAccel = 0;
 
-<div class="ticks"></div>
-<section id="spacer"></section>
-`
+// Web Audio APIで魔法っぽい効果音（キラキラ音）を合成
+function playMagicSound() {
+  if (!audioCtx) return;
+  const now = audioCtx.currentTime;
 
-setupCounter(document.querySelector('#counter'))
+  const osc = audioCtx.createOscillator();
+  const gain = audioCtx.createGain();
+
+  osc.type = 'sine';
+  osc.frequency.setValueAtTime(520, now);
+  osc.frequency.exponentialRampToValueAtTime(1480, now + 0.15);
+  osc.frequency.exponentialRampToValueAtTime(880, now + 0.4);
+
+  gain.gain.setValueAtTime(0.3, now);
+  gain.gain.exponentialRampToValueAtTime(0.01, now + 0.45);
+
+  osc.connect(gain);
+  gain.connect(audioCtx.destination);
+
+  osc.start(now);
+  osc.stop(now + 0.45);
+}
+
+// 魔法を発動させる処理
+function castSpell(power) {
+  const now = Date.now();
+  if (now - lastCastTime < COOLDOWN_MS) return;
+  lastCastTime = now;
+
+  // 画面フラッシュ
+  document.body.classList.add('flash');
+  setTimeout(() => document.body.classList.remove('flash'), 150);
+
+  // 音とテキスト表示
+  playMagicSound();
+  spellNameEl.textContent = '✨ エクスペリアームス！';
+  statusMsgEl.textContent = `発動！(強さ: ${power.toFixed(1)})`;
+
+  setTimeout(() => {
+    spellNameEl.textContent = '杖を振ってみよう！';
+  }, 1200);
+}
+
+// 加速度センサーのイベント処理
+function handleMotion(event) {
+  // 重力加速度を含まない純粋な「振り」の加速度を取得（非対応端末は重力込みでフォールバック）
+  const acc = event.acceleration || event.accelerationIncludingGravity;
+  if (!acc) return;
+
+  const x = acc.x || 0;
+  const y = acc.y || 0;
+  const z = acc.z || 0;
+
+  // 3軸の合成加速度を計算
+  const totalAccel = Math.sqrt(x * x + y * y + z * z);
+
+  accelValEl.textContent = totalAccel.toFixed(1);
+  if (totalAccel > maxAccel) {
+    maxAccel = totalAccel;
+    maxValEl.textContent = maxAccel.toFixed(1);
+  }
+
+  // しきい値を超えたら魔法発動
+  if (totalAccel > SHAKE_THRESHOLD) {
+    castSpell(totalAccel);
+  }
+}
+
+// スタートボタン：iOSのセンサー許可と音声アンロックを同時に行う
+startBtn.addEventListener('click', async () => {
+  // 1. 音声のアンロック
+  const AudioContext = window.AudioContext || window.webkitAudioContext;
+  audioCtx = new AudioContext();
+  if (audioCtx.state === 'suspended') {
+    await audioCtx.resume();
+  }
+
+  // 2. iOS 13+ 向けのセンサー許可リクエスト
+  if (typeof DeviceMotionEvent !== 'undefined' && typeof DeviceMotionEvent.requestPermission === 'function') {
+    try {
+      const permission = await DeviceMotionEvent.requestPermission();
+      if (permission !== 'granted') {
+        alert('動作と方向のアクセスが拒否されました。ブラウザを再読み込みして許可してください。');
+        return;
+      }
+    } catch (err) {
+      alert(`センサー許可エラー: ${err.message}`);
+      return;
+    }
+  }
+
+  // 3. センサー監視を開始してプレイ画面へ
+  window.addEventListener('devicemotion', handleMotion);
+  startScreen.classList.add('hidden');
+  playScreen.classList.remove('hidden');
+  statusMsgEl.textContent = 'センサー稼働中';
+});
+
+// PCブラウザでのテスト用
+testCastBtn.addEventListener('click', () => castSpell(25.0));
